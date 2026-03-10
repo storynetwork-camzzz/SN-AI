@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SN AI — Intelligent Conversation</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0f1623;
+    --surface: #16202e;
+    --surface2: #1e2d3f;
+    --surface3: #243548;
+    --border: rgba(99,179,255,0.12);
+    --border2: rgba(99,179,255,0.22);
+    --accent: #3b9eff;
+    --accent-bright: #63b3ff;
+    --accent-glow: rgba(59,158,255,0.15);
+    --text: #f0f4ff;
+    --text2: #b8c9e0;
+    --muted: #6b82a0;
+    --user-bubble: #1a2d4a;
+    --ai-bubble: #162236;
+    --green: #34d399;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Subtle animated bg */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 20% 10%, rgba(59,158,255,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 80% 80%, rgba(59,158,255,0.05) 0%, transparent 60%);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ─── AUTH ─── */
+  #auth-screen {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg);
+  }
+
+  .auth-card {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 420px;
+    padding: 48px 44px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    box-shadow: 0 0 80px rgba(59,158,255,0.1), 0 24px 60px rgba(0,0,0,0.4);
+  }
+
+  .auth-logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 2.2rem;
+    letter-spacing: -0.04em;
+    color: var(--text); margin-bottom: 4px;
+  }
+
+  .auth-logo span {
+    color: var(--accent-bright);
+    text-shadow: 0 0 20px rgba(99,179,255,0.5);
+  }
+
+  .auth-tagline {
+    font-size: 0.7rem; color: var(--muted);
+    letter-spacing: 0.14em; text-transform: uppercase;
+    margin-bottom: 36px;
+  }
+
+  .auth-tabs {
+    display: flex; gap: 0;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .auth-tab {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); background: none; border: none;
+    padding: 10px 20px 12px 0; cursor: pointer;
+    position: relative; transition: color 0.2s;
+  }
+
+  .auth-tab.active { color: var(--accent-bright); }
+
+  .auth-tab.active::after {
+    content: ''; position: absolute;
+    bottom: -1px; left: 0; right: 20px; height: 2px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  .auth-form { display: flex; flex-direction: column; gap: 16px; }
+
+  .field-wrap { display: flex; flex-direction: column; gap: 7px; }
+
+  .field-label {
+    font-size: 0.65rem; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--text2); font-weight: 400;
+  }
+
+  .field-input {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 13px 16px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace; font-size: 0.9rem;
+    outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .field-input::placeholder { color: var(--muted); }
+
+  .field-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(59,158,255,0.15);
+  }
+
+  .auth-btn {
+    margin-top: 4px;
+    background: var(--accent);
+    color: #fff; border: none; border-radius: 8px;
+    padding: 14px;
+    font-family: 'Syne', sans-serif; font-weight: 700;
+    font-size: 0.88rem; letter-spacing: 0.06em; text-transform: uppercase;
+    cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 4px 20px rgba(59,158,255,0.3);
+  }
+
+  .auth-btn:hover {
+    background: var(--accent-bright);
+    box-shadow: 0 4px 28px rgba(59,158,255,0.5);
+    transform: translateY(-1px);
+  }
+
+  .auth-error {
+    font-size: 0.72rem; color: #fc8181;
+    min-height: 18px; margin-top: -4px;
+  }
+
+  /* ─── APP ─── */
+  #app { display: none; flex-direction: column; height: 100vh; position: relative; z-index: 1; }
+
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 28px; height: 58px;
+    background: rgba(15,22,35,0.95);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border2);
+    position: relative; z-index: 10;
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 1.4rem; letter-spacing: -0.04em;
+    color: var(--text);
+  }
+
+  .logo span {
+    color: var(--accent-bright);
+    text-shadow: 0 0 16px rgba(99,179,255,0.4);
+  }
+
+  .header-right { display: flex; align-items: center; gap: 14px; }
+
+  .status-pill {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 0.65rem; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--green);
+    background: rgba(52,211,153,0.08);
+    border: 1px solid rgba(52,211,153,0.2);
+    padding: 5px 13px; border-radius: 100px;
+  }
+
+  .status-dot {
+    width: 6px; height: 6px;
+    background: var(--green); border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity:1; transform:scale(1); }
+    50% { opacity:0.4; transform:scale(0.8); }
+  }
+
+  .header-user {
+    font-size: 0.75rem; color: var(--text2); letter-spacing: 0.04em;
+  }
+
+  .logout-btn {
+    background: none;
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    padding: 5px 14px; border-radius: 6px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem; letter-spacing: 0.07em; text-transform: uppercase;
+    cursor: pointer; transition: all 0.2s;
+  }
+
+  .logout-btn:hover { border-color: var(--accent); color: var(--accent-bright); }
+
+  /* ─── CHAT ─── */
+  .chat-area {
+    flex: 1; overflow-y: auto; padding: 28px 0;
+    scroll-behavior: smooth;
+  }
+
+  .chat-area::-webkit-scrollbar { width: 4px; }
+  .chat-area::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  .messages-wrap {
+    max-width: 760px; margin: 0 auto; padding: 0 28px;
+    display: flex; flex-direction: column; gap: 22px;
+  }
+
+  .welcome {
+    text-align: center; padding: 70px 20px 40px;
+    animation: fadeUp 0.6s ease;
+  }
+
+  @keyframes fadeUp {
+    from { opacity:0; transform:translateY(16px); }
+    to { opacity:1; transform:translateY(0); }
+  }
+
+  .welcome-icon {
+    width: 68px; height: 68px; margin: 0 auto 22px;
+    background: linear-gradient(135deg, rgba(59,158,255,0.2), rgba(99,179,255,0.1));
+    border: 1px solid var(--border2);
+    border-radius: 18px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-weight: 800;
+    font-size: 1.3rem; color: var(--accent-bright);
+    box-shadow: 0 0 30px rgba(59,158,255,0.15);
+  }
+
+  .welcome h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.8rem; font-weight: 800;
+    letter-spacing: -0.04em; color: var(--text);
+    margin-bottom: 12px;
+  }
+
+  .welcome p {
+    font-size: 0.82rem; color: var(--text2);
+    line-height: 1.8; max-width: 380px; margin: 0 auto;
+  }
+
+  /* Suggested prompts */
+  .prompts {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    justify-content: center; margin-top: 28px;
+  }
+
+  .prompt-chip {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem; color: var(--text2);
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    padding: 8px 16px; border-radius: 100px;
+    cursor: pointer; transition: all 0.2s;
+  }
+
+  .prompt-chip:hover {
+    border-color: var(--accent); color: var(--accent-bright);
+    background: var(--accent-glow);
+  }
+
+  /* Messages */
+  .msg {
+    display: flex; gap: 14px;
+    animation: msgIn 0.3s ease;
+  }
+
+  @keyframes msgIn {
+    from { opacity:0; transform:translateY(8px); }
+    to { opacity:1; transform:translateY(0); }
+  }
+
+  .msg.user { flex-direction: row-reverse; }
+
+  .msg-avatar {
+    width: 34px; height: 34px; border-radius: 8px;
+    flex-shrink: 0; margin-top: 2px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.68rem; font-weight: 700; letter-spacing: 0.02em;
+  }
+
+  .msg.ai .msg-avatar {
+    background: linear-gradient(135deg, rgba(59,158,255,0.25), rgba(99,179,255,0.15));
+    border: 1px solid var(--border2);
+    color: var(--accent-bright);
+    box-shadow: 0 0 12px rgba(59,158,255,0.15);
+  }
+
+  .msg.user .msg-avatar {
+    background: rgba(99,179,255,0.1);
+    border: 1px solid rgba(99,179,255,0.2);
+    color: var(--accent-bright);
+  }
+
+  .msg-content { max-width: 76%; }
+
+  .msg-meta {
+    font-size: 0.62rem; color: var(--muted);
+    letter-spacing: 0.05em; margin-bottom: 6px;
+  }
+
+  .msg.user .msg-meta { text-align: right; }
+
+  .msg-bubble {
+    padding: 14px 18px; border-radius: 10px;
+    font-size: 0.87rem; line-height: 1.75;
+    color: var(--text);
+    white-space: pre-wrap; word-break: break-word;
+  }
+
+  .msg.ai .msg-bubble {
+    background: var(--ai-bubble);
+    border: 1px solid var(--border2);
+    border-left: 3px solid var(--accent);
+  }
+
+  .msg.user .msg-bubble {
+    background: var(--user-bubble);
+    border: 1px solid rgba(99,179,255,0.18);
+    border-right: 3px solid var(--accent-bright);
+  }
+
+  /* Typing */
+  .typing-wrap {
+    display: none; align-items: center; gap: 14px;
+    max-width: 760px; margin: 0 auto; width: 100%; padding: 0 28px;
+  }
+
+  .typing-wrap.visible { display: flex; }
+
+  .typing-avatar {
+    width: 34px; height: 34px; border-radius: 8px;
+    background: linear-gradient(135deg, rgba(59,158,255,0.25), rgba(99,179,255,0.15));
+    border: 1px solid var(--border2);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-size: 0.68rem; font-weight: 700;
+    color: var(--accent-bright); flex-shrink: 0;
+  }
+
+  .typing-bubble {
+    background: var(--ai-bubble);
+    border: 1px solid var(--border2);
+    border-left: 3px solid var(--accent);
+    padding: 14px 18px; border-radius: 10px;
+    display: flex; gap: 5px; align-items: center;
+  }
+
+  .typing-bubble span {
+    width: 7px; height: 7px;
+    background: var(--accent);
+    border-radius: 50%; opacity: 0.5;
+    animation: blink 1.4s ease-in-out infinite;
+  }
+
+  .typing-bubble span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-bubble span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes blink {
+    0%,80%,100% { opacity:0.2; transform:scale(0.75); }
+    40% { opacity:1; transform:scale(1); }
+  }
+
+  /* ─── INPUT ─── */
+  .input-bar {
+    padding: 16px 28px 22px;
+    background: rgba(15,22,35,0.97);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid var(--border2);
+    position: relative; z-index: 10;
+  }
+
+  .input-wrap {
+    max-width: 760px; margin: 0 auto;
+    display: flex; align-items: flex-end; gap: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 12px; padding: 12px 14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .input-wrap:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(59,158,255,0.1);
+  }
+
+  #msg-input {
+    flex: 1; background: none; border: none; outline: none;
+    color: var(--text);
+    font-family: 'DM Mono', monospace; font-size: 0.87rem; line-height: 1.6;
+    resize: none; max-height: 160px; overflow-y: auto;
+  }
+
+  #msg-input::placeholder { color: var(--muted); }
+
+  .send-btn {
+    width: 38px; height: 38px;
+    background: var(--accent);
+    border: none; border-radius: 8px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; color: #fff;
+    transition: all 0.2s;
+    box-shadow: 0 2px 12px rgba(59,158,255,0.3);
+  }
+
+  .send-btn:hover { background: var(--accent-bright); box-shadow: 0 4px 18px rgba(59,158,255,0.45); transform: scale(1.05); }
+  .send-btn:active { transform: scale(0.97); }
+  .send-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; box-shadow: none; }
+  .send-btn svg { width: 16px; height: 16px; }
+
+  .input-hint {
+    text-align: center; font-size: 0.6rem; color: var(--muted);
+    margin-top: 10px; letter-spacing: 0.05em;
+  }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- AUTH -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">SN<span>AI</span></div>
+    <div class="auth-tagline">Intelligent conversation interface</div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tab-login" onclick="switchTab('login')">Sign In</button>
+      <button class="auth-tab" id="tab-signup" onclick="switchTab('signup')">Create Account</button>
+    </div>
+    <div class="auth-form">
+      <div class="field-wrap">
+        <label class="field-label">Username</label>
+        <input class="field-input" id="auth-username" type="text" placeholder="your_username" autocomplete="off"/>
+      </div>
+      <div class="field-wrap">
+        <label class="field-label">Password</label>
+        <input class="field-input" id="auth-password" type="password" placeholder="••••••••"/>
+      </div>
+      <div class="auth-error" id="auth-error"></div>
+      <button class="auth-btn" id="auth-submit-btn" onclick="handleAuth()">Sign In</button>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <header class="header">
+    <div class="logo">SN<span>AI</span></div>
+    <div class="header-right">
+      <div class="status-pill"><div class="status-dot"></div>Online</div>
+      <span class="header-user" id="header-username"></span>
+      <button class="logout-btn" onclick="handleLogout()">Log out</button>
+    </div>
+  </header>
+
+  <div class="chat-area" id="chat-area">
+    <div class="messages-wrap" id="messages-wrap">
+      <div class="welcome" id="welcome-msg">
+        <div class="welcome-icon">SN</div>
+        <h2>Hello, I'm SN AI</h2>
+        <p>Ask me anything — questions, ideas, writing, analysis, or just a conversation. I'm here to help.</p>
+        <div class="prompts">
+          <div class="prompt-chip" onclick="usePrompt(this)">What can you help me with?</div>
+          <div class="prompt-chip" onclick="usePrompt(this)">Tell me something interesting</div>
+          <div class="prompt-chip" onclick="usePrompt(this)">Help me brainstorm an idea</div>
+        </div>
+      </div>
+    </div>
+    <div class="typing-wrap" id="typing-wrap">
+      <div class="typing-avatar">SN</div>
+      <div class="typing-bubble"><span></span><span></span><span></span></div>
+    </div>
+  </div>
+
+  <div class="input-bar">
+    <div class="input-wrap">
+      <textarea id="msg-input" placeholder="Message SN AI..." rows="1"></textarea>
+      <button class="send-btn" id="send-btn" onclick="sendMessage()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+    <div class="input-hint">Enter to send · Shift+Enter for new line</div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
+  import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+    from "https://www.gstatic.com/firebasejs/12.10.0/firebase-auth.js";
+  import { getDatabase, ref, push, onValue, set }
+    from "https://www.gstatic.com/firebasejs/12.10.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDDTxfS6HA-Y8YJknOOcDvUm3qvCjcs_Bw",
+    authDomain: "snai-6211a.firebaseapp.com",
+    databaseURL: "https://snai-6211a-default-rtdb.firebaseio.com",
+    projectId: "snai-6211a",
+    storageBucket: "snai-6211a.firebasestorage.app",
+    messagingSenderId: "754030916833",
+    appId: "1:754030916833:web:19a8cd4daa05862d1b33a0"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getDatabase(app);
+
+  let currentUser = null;
+  let currentUsername = null;
+  let unsubMessages = null;
+  let unsubTyping = null;
+
+  function esc(s) {
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function scrollBottom() {
+    const ca = document.getElementById('chat-area');
+    setTimeout(() => ca.scrollTop = ca.scrollHeight, 50);
+  }
+
+  onAuthStateChanged(auth, async (user) => {
+    if (user) {
+      currentUser = user;
+      // Load username
+      const usernameRef = ref(db, `users/${user.uid}/username`);
+      onValue(usernameRef, (snap) => {
+        currentUsername = snap.val() || 'User';
+        document.getElementById('header-username').textContent = currentUsername;
+      }, { onlyOnce: true });
+
+      document.getElementById('auth-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'flex';
+      startListening(user.uid);
+    } else {
+      currentUser = null;
+      document.getElementById('auth-screen').style.display = 'flex';
+      document.getElementById('app').style.display = 'none';
+      if (unsubMessages) unsubMessages();
+      if (unsubTyping) unsubTyping();
+    }
+  });
+
+  function startListening(uid) {
+    // Messages
+    if (unsubMessages) unsubMessages();
+    const msgRef = ref(db, `chats/${uid}/messages`);
+    unsubMessages = onValue(msgRef, (snap) => {
+      const wrap = document.getElementById('messages-wrap');
+      wrap.querySelectorAll('.msg').forEach(el => el.remove());
+      const data = snap.val();
+      if (data) {
+        document.getElementById('welcome-msg').classList.add('hidden');
+        Object.entries(data)
+          .sort((a,b) => (a[1].ts||0)-(b[1].ts||0))
+          .forEach(([,msg]) => renderMsg(msg));
+      } else {
+        document.getElementById('welcome-msg').classList.remove('hidden');
+      }
+      scrollBottom();
+    });
+
+    // Typing indicator
+    if (unsubTyping) unsubTyping();
+    const typingRef = ref(db, `chats/${uid}/aiTyping`);
+    unsubTyping = onValue(typingRef, (snap) => {
+      const tw = document.getElementById('typing-wrap');
+      snap.val() === true ? tw.classList.add('visible') : tw.classList.remove('visible');
+      scrollBottom();
+    });
+  }
+
+  function renderMsg(msg) {
+    const wrap = document.getElementById('messages-wrap');
+    const isUser = msg.role === 'user';
+    const div = document.createElement('div');
+    div.className = `msg ${isUser ? 'user' : 'ai'}`;
+    const time = msg.ts ? new Date(msg.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) : '';
+    const initials = isUser ? (currentUsername||'U').slice(0,2).toUpperCase() : 'SN';
+    div.innerHTML = `
+      <div class="msg-avatar">${initials}</div>
+      <div class="msg-content">
+        <div class="msg-meta">${isUser ? esc(currentUsername||'You') : 'SN AI'} &middot; ${time}</div>
+        <div class="msg-bubble">${esc(msg.text)}</div>
+      </div>`;
+    wrap.appendChild(div);
+  }
+
+  window.sendMessage = async function() {
+    if (!currentUser) return;
+    const input = document.getElementById('msg-input');
+    const text = input.value.trim();
+    if (!text) return;
+
+    input.value = '';
+    input.style.height = 'auto';
+
+    const msgRef = ref(db, `chats/${currentUser.uid}/messages`);
+    await push(msgRef, { role: 'user', text, ts: Date.now(), username: currentUsername });
+
+    // Update meta so owner sees it
+    await set(ref(db, `chats/${currentUser.uid}/meta`), {
+      username: currentUsername,
+      uid: currentUser.uid,
+      lastMessage: text,
+      lastTs: Date.now(),
+      hasUnread: true
+    });
+  };
+
+  window.handleLogout = () => signOut(auth);
+
+  window.handleAuth = async function() {
+    const username = document.getElementById('auth-username').value.trim();
+    const password = document.getElementById('auth-password').value;
+    const errEl = document.getElementById('auth-error');
+    const isLogin = document.getElementById('tab-login').classList.contains('active');
+    errEl.textContent = '';
+
+    if (!username || !password) { errEl.textContent = 'Please fill in all fields.'; return; }
+    if (password.length < 6) { errEl.textContent = 'Password must be at least 6 characters.'; return; }
+
+    const fakeEmail = `${username.toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,20)}@snai.app`;
+    const btn = document.getElementById('auth-submit-btn');
+    btn.textContent = '...';
+
+    try {
+      if (isLogin) {
+        await signInWithEmailAndPassword(auth, fakeEmail, password);
+      } else {
+        const cred = await createUserWithEmailAndPassword(auth, fakeEmail, password);
+        await set(ref(db, `users/${cred.user.uid}/username`), username);
+      }
+    } catch(e) {
+      const map = {
+        'auth/user-not-found': 'No account with that username.',
+        'auth/wrong-password': 'Incorrect password.',
+        'auth/email-already-in-use': 'That username is already taken.',
+        'auth/invalid-credential': 'Invalid username or password.',
+        'auth/too-many-requests': 'Too many attempts. Try again later.'
+      };
+      errEl.textContent = map[e.code] || `Error: ${e.message}`;
+    }
+    btn.textContent = isLogin ? 'Sign In' : 'Create Account';
+  };
+
+  window.switchTab = function(tab) {
+    const isLogin = tab === 'login';
+    document.getElementById('tab-login').classList.toggle('active', isLogin);
+    document.getElementById('tab-signup').classList.toggle('active', !isLogin);
+    document.getElementById('auth-submit-btn').textContent = isLogin ? 'Sign In' : 'Create Account';
+    document.getElementById('auth-error').textContent = '';
+  };
+
+  window.usePrompt = function(el) {
+    const input = document.getElementById('msg-input');
+    input.value = el.textContent;
+    input.focus();
+  };
+</script>
+
+<script>
+  const inp = document.getElementById('msg-input');
+  inp.addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 160) + 'px';
+  });
+  inp.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); window.sendMessage(); }
+  });
+</script>
+</body>
+</html>
